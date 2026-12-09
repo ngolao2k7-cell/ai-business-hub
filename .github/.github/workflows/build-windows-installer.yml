@@ -1,0 +1,172 @@
+name: Build Windows installer
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Extract source archive
+        shell: pwsh
+        run: |
+          $archive = Get-ChildItem -Path $env:GITHUB_WORKSPACE -Filter "*.zip" -File |
+            Select-Object -First 1
+          if (-not $archive) {
+            throw "Source ZIP not found"
+          }
+
+          $extract = Join-Path $env:GITHUB_WORKSPACE "source"
+          Expand-Archive -LiteralPath $archive.FullName -DestinationPath $extract -Force
+
+          $app = Get-ChildItem -Path $extract -Filter "app.py" -Recurse -File |
+            Select-Object -First 1
+          if (-not $app) {
+            throw "app.py not found inside source ZIP"
+          }
+
+          $root = $app.Directory.FullName
+          Copy-Item -Path (Join-Path $root "*") -Destination $env:GITHUB_WORKSPACE -Recurse -Force
+          "SOURCE_ROOT=$root" >> $env:GITHUB_ENV
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install pytest pyinstaller
+          python -m pip check
+
+      - name: Run tests
+        shell: pwsh
+        run: |
+          python -m compileall -q app.py core ai_engine migrations tests
+          python -m pytest -q
+
+      - name: Build application with PyInstaller
+        shell: pwsh
+        run: |
+          @'
+          import os
+          import sys
+          import threading
+          import time
+          import webbrowser
+          from streamlit.web import cli as stcli
+
+          base = sys._MEIPASS if getattr(sys, "frozen", False) else os.getcwd()
+          os.chdir(base)
+
+          def open_browser():
+              time.sleep(5)
+              webbrowser.open("http://127.0.0.1:8501")
+
+          threading.Thread(target=open_browser, daemon=True).start()
+
+          sys.argv = [
+              "streamlit",
+              "run",
+              os.path.join(base, "app.py"),
+              "--server.address",
+              "127.0.0.1",
+              "--server.port",
+              "8501",
+              "--server.headless",
+              "true",
+              "--browser.gatherUsageStats",
+              "false",
+          ]
+
+          sys.exit(stcli.main())
+          '@ | Set-Content -Encoding UTF8 launcher.py
+
+          pyinstaller --noconfirm --clean --onedir --name AI_Business_Hub `
+            --collect-all streamlit `
+            --collect-all pandas `
+            --collect-all altair `
+            --add-data "app.py;." `
+            --add-data "core;core" `
+            --add-data "ai_engine;ai_engine" `
+            --add-data "migrations;migrations" `
+            launcher.py
+
+          if (-not (Test-Path "dist\AI_Business_Hub\AI_Business_Hub.exe")) {
+              throw "PyInstaller did not create AI_Business_Hub.exe"
+          }
+
+      - name: Install Inno Setup 6
+        run: choco install innosetup -y --no-progress
+
+      - name: Create installer script
+        shell: pwsh
+        run: |
+          @'
+          #define AppName "AI Business Hub"
+          #define AppVersion "1.2.2"
+          #define AppExeName "AI_Business_Hub.exe"
+
+          [Setup]
+          AppId={{AI-Business-Hub-V122}
+          AppName={#AppName}
+          AppVersion={#AppVersion}
+          AppPublisher=AI Business Hub
+          DefaultDirName={autopf}\AI Business Hub
+          DefaultGroupName={#AppName}
+          OutputDir=dist
+          OutputBaseFilename=AI_Business_Hub_Setup_V1_2_2
+          Compression=lzma
+          SolidCompression=yes
+          PrivilegesRequired=lowest
+          SetupIconFile=icon.ico
+
+          [Languages]
+          Name: "vietnamese"; MessagesFile: "compiler:Languages\Vietnamese.isl"
+          Name: "english"; MessagesFile: "compiler:Default.isl"
+
+          [Tasks]
+          Name: "desktopicon"; Description: "Create a &Desktop icon"; GroupDescription: "Additional shortcuts:"
+
+          [Files]
+          Source: "dist\AI_Business_Hub\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+          [Icons]
+          Name: "{group}\AI Business Hub"; Filename: "{app}\{#AppExeName}"
+          Name: "{autodesktop}\AI Business Hub"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
+          '@ | Set-Content -Encoding UTF8 AI_Business_Hub.iss
+
+      - name: Build Setup.exe
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          }
+
+          & $iscc "AI_Business_Hub.iss"
+
+          $setup = Join-Path $env:GITHUB_WORKSPACE "dist\AI_Business_Hub_Setup_V1_2_2.exe"
+          if (-not (Test-Path $setup)) {
+            throw "Setup.exe was not created"
+          }
+
+      - name: Upload Setup.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI_Business_Hub_Setup_V1_2_2
+          path: dist/AI_Business_Hub_Setup_V1_2_2.exe
+          if-no-files-found: error
