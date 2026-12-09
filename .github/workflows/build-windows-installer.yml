@@ -131,7 +131,6 @@ jobs:
           Compression=lzma
           SolidCompression=yes
           PrivilegesRequired=lowest
-          SetupIconFile=icon.ico
 
           [Languages]
           Name: "vietnamese"; MessagesFile: "compiler:Languages\Vietnamese.isl"
