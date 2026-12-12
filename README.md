@@ -28,8 +28,11 @@ Mở http://127.0.0.1:8000/docs. Chạy kiểm thử bằng `pytest -q`.
 ## Cấu hình
 Sao chép `.env.example` thành `.env`. Có thể thay `DATABASE_PATH` để đổi nơi lưu dữ liệu. Không commit API key, token hoặc mật khẩu.
 
+### Kết nối mô hình AI
+Bộ phân tích yêu cầu hỗ trợ API tương thích OpenAI Chat Completions. Điền `LLM_PROVIDER=openai`, `LLM_BASE_URL`, `LLM_API_KEY` và `LLM_MODEL` trong `.env`. Có thể dùng nhà cung cấp tương thích khác bằng cách thay `LLM_BASE_URL`. Nếu chưa cấu hình hoặc dịch vụ AI gặp lỗi, ứng dụng tự quay về chế độ phân tích nền; API key không được hiển thị trong phản hồi.
+
 ## Giới hạn hiện tại
-Bộ phân tích và lập kế hoạch vẫn là logic nền theo quy tắc, chưa kết nối mô hình AI thật. Chưa có giao diện đồ họa, tài khoản người dùng, agent viết mã hoặc gói cài Windows. Đây là các phần sẽ được xây dựng tiếp.
+Bộ phân tích yêu cầu đã hỗ trợ mô hình AI qua API tương thích OpenAI; nếu chưa cấu hình, hệ thống dùng logic nền. Bộ lập kế hoạch hiện vẫn theo quy tắc. Chưa có giao diện đồ họa, tài khoản người dùng, agent viết mã hoặc gói cài Windows. Đây là các phần sẽ được xây dựng tiếp.
 
 ## An toàn
 Không tự ý thanh toán, xóa dữ liệu, công khai mã nguồn hoặc triển khai production. Khi bổ sung khả năng chạy mã, phải sử dụng workspace cô lập, giới hạn quyền và kiểm thử trước khi bàn giao.
