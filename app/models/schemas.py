@@ -68,6 +68,7 @@ class JobCreate(BaseModel):
     task_type: str = Field(min_length=1, max_length=120)
     payload: dict = Field(default_factory=dict)
     max_attempts: int = Field(default=3, ge=1, le=20)
+    idempotency_key: str | None = Field(default=None, max_length=200)
 
 
 class JobResponse(BaseModel):
