@@ -11,13 +11,39 @@ def test_health() -> None:
     assert response.json()["status"] == "ok"
 
 
-def test_create_project() -> None:
-    response = client.post("/api/v1/projects", json={"name": "Ứng dụng quản lý", "industry": "business"})
+def test_create_project_and_list_projects() -> None:
+    response = client.post(
+        "/api/v1/projects",
+        json={"name": "Ứng dụng quản lý", "industry": "business"},
+    )
     assert response.status_code == 200
-    assert response.json()["name"] == "Ứng dụng quản lý"
+    project = response.json()
+    assert project["name"] == "Ứng dụng quản lý"
+
+    listed = client.get("/api/v1/projects")
+    assert listed.status_code == 200
+    assert any(item["id"] == project["id"] for item in listed.json())
 
 
-def test_plan_request() -> None:
-    response = client.post("/api/v1/plans", json={"goal": "Tạo ứng dụng quản lý lịch hẹn", "industry": "retail"})
+def test_plan_request_includes_constraints() -> None:
+    response = client.post(
+        "/api/v1/plans",
+        json={
+            "goal": "Tạo ứng dụng quản lý lịch hẹn",
+            "industry": "retail",
+            "constraints": ["Chạy trên Windows", "Giao diện tiếng Việt"],
+        },
+    )
     assert response.status_code == 200
-    assert len(response.json()["steps"]) >= 5
+    plan = response.json()
+    assert len(plan["steps"]) >= 6
+    assert any("Chạy trên Windows" in step["description"] for step in plan["steps"])
+
+
+def test_requirements_analysis_endpoint() -> None:
+    response = client.post(
+        "/api/v1/requirements/analyze",
+        json={"goal": "Tạo ứng dụng quản lý lịch hẹn", "industry": "retail"},
+    )
+    assert response.status_code == 200
+    assert response.json()["acceptance_criteria"]
