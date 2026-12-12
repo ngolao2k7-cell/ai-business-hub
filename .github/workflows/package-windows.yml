@@ -27,6 +27,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AI-Software-Factory-Windows
-          path: \${{ runner.temp }}\AI-Software-Factory\AI-Software-Factory.zip
+          path: ${{ runner.temp }}\AI-Software-Factory\AI-Software-Factory.zip
           if-no-files-found: error
           retention-days: 14
