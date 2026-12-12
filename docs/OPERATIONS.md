@@ -23,7 +23,17 @@ Không chạy API trực tiếp trên internet nếu chưa cấu hình reverse p
 
 ## Windows
 
-Có script mẫu tại `deploy/windows/install.ps1` và `deploy/windows/uninstall.ps1`. Tạo `.venv`, cài dependencies và cấu hình `.env` trước; sau đó mở PowerShell bằng quyền Administrator và chạy `deploy/windows/install.ps1`. Script đăng ký hai Scheduled Tasks chạy lúc khởi động máy và tự thử khởi động lại khi lỗi, dưới tài khoản LocalSystem. Kiểm tra quyền đọc/ghi thư mục dự án và `.env` trước khi dùng; API chỉ bind `127.0.0.1`. Gỡ bằng `deploy/windows/uninstall.ps1`. Giữ cửa sổ terminal không phải cách triển khai 24/7 đáng tin cậy.
+Cài đặt theo tài khoản Windows hiện tại, không yêu cầu quyền Administrator:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\setup.ps1
+```
+
+Script yêu cầu Python 3.11+, tạo `.venv`, cài dependencies, tạo `.env` mặc định, rồi đăng ký hai Scheduled Tasks chạy khi người dùng đăng nhập. Các tác vụ chạy bằng quyền người dùng hiện tại (không phải LocalSystem), để đọc được thư mục dự án và file cấu hình cá nhân. Script kiểm tra endpoint health sau khi khởi động.
+
+Gỡ tác vụ bằng `deploy/windows/uninstall.ps1`. Máy phải bật, không Sleep và tài khoản Windows phải đăng nhập. Sau khi khởi động lại máy, các tác vụ chạy khi đăng nhập. Đây là chế độ chạy nền trên máy cá nhân, không phải máy chủ cloud và không hoạt động khi máy tắt.
+
+API chỉ bind `127.0.0.1`; không mở cổng ra Internet nếu chưa có HTTPS, xác thực và firewall. Không đưa khóa API vào Git.
 
 ## Trạng thái và kiểm soát job
 
