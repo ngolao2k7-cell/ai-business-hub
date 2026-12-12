@@ -9,7 +9,7 @@ $ErrorActionPreference = "Stop"
 $ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Set-Location $ProjectRoot
 
-Write-Host "\`n=== AI Software Factory - Windows setup ===" -ForegroundColor Cyan
+Write-Host "`n=== AI Software Factory - Windows setup ===" -ForegroundColor Cyan
 $PythonLauncher = Get-Command py -ErrorAction SilentlyContinue
 if (-not $PythonLauncher) {
     throw "Khong tim thay Python Launcher. Cai Python 3.11+ tu python.org, chon Add Python to PATH, roi chay lai."
@@ -52,19 +52,27 @@ Register-ScheduledTask -TaskName "AI Software Factory Worker" -Action $WorkerAct
 Write-Host "[4/5] Khoi dong API va worker..." -ForegroundColor Yellow
 Start-ScheduledTask -TaskName "AI Software Factory API"
 Start-ScheduledTask -TaskName "AI Software Factory Worker"
-Start-Sleep -Seconds 4
 
-Write-Host "[5/5] Kiem tra API..." -ForegroundColor Yellow
-try {
-    Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/health" -TimeoutSec 8 | Out-Null
-    Write-Host "API healthy." -ForegroundColor Green
-} catch {
-    Write-Warning "API chua phan hoi. Kiem tra Scheduled Tasks va nhat ky loi."
+Write-Host "[5/5] Cho API san sang (toi da 30 giay)..." -ForegroundColor Yellow
+$ApiReady = $false
+for ($Attempt = 1; $Attempt -le 15; $Attempt++) {
+    try {
+        Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/health" -TimeoutSec 2 | Out-Null
+        $ApiReady = $true
+        break
+    } catch {
+        Start-Sleep -Seconds 2
+    }
+}
+if (-not $ApiReady) {
+    $ApiTask = Get-ScheduledTask -TaskName "AI Software Factory API" -ErrorAction SilentlyContinue
+    $WorkerTask = Get-ScheduledTask -TaskName "AI Software Factory Worker" -ErrorAction SilentlyContinue
+    throw "API khong healthy sau 30 giay. Trang thai task: API=$($ApiTask.State), Worker=$($WorkerTask.State). Mo Task Scheduler de xem Last Run Result; chua the xac nhan cai dat thanh cong."
 }
 
-Write-Host "\`nCai dat xong tren tai khoan Windows hien tai." -ForegroundColor Green
+Write-Host "`nCai dat va kiem tra API thanh cong tren tai khoan Windows hien tai." -ForegroundColor Green
 Write-Host "API docs: http://127.0.0.1:8000/docs"
 Write-Host "Runtime: http://127.0.0.1:8000/api/v1/runtime/status"
 Write-Host "Mo giao dien: Start-Process 'http://127.0.0.1:8000/'"
-Write-Host "\`nMay phai bat, khong Sleep va co Internet. Tac vu tu chay sau khi tai khoan nay dang nhap."
+Write-Host "`nMay phai bat, khong Sleep va co Internet. Tac vu tu chay sau khi tai khoan nay dang nhap."
 Write-Host "AI mac dinh la offline fallback; khong bat API tra phi."
