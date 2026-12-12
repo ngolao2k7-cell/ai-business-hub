@@ -8,9 +8,10 @@ from __future__ import annotations
 import json
 import sqlite3
 from dataclasses import dataclass
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 
 def _now() -> str:
@@ -222,6 +223,6 @@ class Worker:
             if not isinstance(result, dict):
                 raise TypeError("Job handlers must return a dictionary result")
             self.store.complete(job.id, result, worker_id)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - isolate handler failures from the worker loop
             self.store.fail(job.id, f"{type(exc).__name__}: {exc}", worker_id)
         return True
