@@ -23,7 +23,7 @@ Không chạy API trực tiếp trên internet nếu chưa cấu hình reverse p
 
 ## Windows
 
-Dùng Task Scheduler hoặc Windows Service wrapper để chạy hai lệnh trên khi khởi động máy, bật restart on failure và chạy dưới tài khoản dịch vụ có quyền thư mục tối thiểu. Giữ cửa sổ terminal không phải cách triển khai 24/7 đáng tin cậy.
+Có script mẫu tại `deploy/windows/install.ps1` và `deploy/windows/uninstall.ps1`. Tạo `.venv`, cài dependencies và cấu hình `.env` trước; sau đó mở PowerShell bằng quyền Administrator và chạy `deploy/windows/install.ps1`. Script đăng ký hai Scheduled Tasks chạy lúc khởi động máy và tự thử khởi động lại khi lỗi, dưới tài khoản LocalSystem. Kiểm tra quyền đọc/ghi thư mục dự án và `.env` trước khi dùng; API chỉ bind `127.0.0.1`. Gỡ bằng `deploy/windows/uninstall.ps1`. Giữ cửa sổ terminal không phải cách triển khai 24/7 đáng tin cậy.
 
 ## Trạng thái và kiểm soát job
 
