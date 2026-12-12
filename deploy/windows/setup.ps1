@@ -55,15 +55,19 @@ Start-ScheduledTask -TaskName "AI Software Factory Worker"
 
 Write-Host "[5/5] Cho API san sang (toi da 30 giay)..." -ForegroundColor Yellow
 $ApiReady = $false
-for ($Attempt = 1; $Attempt -le 15; $Attempt++) {
+$HealthWait = [Diagnostics.Stopwatch]::StartNew()
+while ($HealthWait.Elapsed.TotalSeconds -lt 30) {
     try {
         Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/health" -TimeoutSec 2 | Out-Null
         $ApiReady = $true
         break
     } catch {
-        Start-Sleep -Seconds 2
+        if ($HealthWait.Elapsed.TotalSeconds -lt 30) {
+            Start-Sleep -Seconds 1
+        }
     }
 }
+$HealthWait.Stop()
 if (-not $ApiReady) {
     $ApiTask = Get-ScheduledTask -TaskName "AI Software Factory API" -ErrorAction SilentlyContinue
     $WorkerTask = Get-ScheduledTask -TaskName "AI Software Factory Worker" -ErrorAction SilentlyContinue
