@@ -1,5 +1,8 @@
-from pydantic import BaseModel, Field
+import json
 
+from pydantic import BaseModel, Field, ValidationError
+
+from app.core.llm import LLMClient
 from app.models.schemas import PlanRequest
 
 
@@ -13,15 +16,36 @@ class RequirementAnalysis(BaseModel):
 
 
 class RequirementsAgent:
-    """Deterministic starter analysis; later backed by an LLM provider."""
+    """AI-backed requirements analyst with a deterministic offline fallback."""
+
+    def __init__(self, llm: LLMClient | None = None) -> None:
+        self.llm = llm or LLMClient()
 
     def analyze(self, request: PlanRequest) -> RequirementAnalysis:
-        goal = request.goal.strip()
+        prompt = {
+            "goal": request.goal,
+            "industry": request.industry,
+            "constraints": request.constraints,
+        }
+        generated = self.llm.generate_json(
+            "Bạn là chuyên gia phân tích nghiệp vụ và kiến trúc phần mềm. "
+            "Trả lời bằng JSON hợp lệ, tiếng Việt. Không bịa dữ kiện; "
+            "nêu giả định rõ ràng. Các trường bắt buộc: objective, target_users, "
+            "core_features, assumptions, open_questions, acceptance_criteria.",
+            json.dumps(prompt, ensure_ascii=False),
+        )
+        if generated:
+            try:
+                return RequirementAnalysis.model_validate(generated)
+            except ValidationError:
+                pass
+
         return RequirementAnalysis(
-            objective=goal,
+            objective=request.goal.strip(),
             assumptions=[
                 f"Lĩnh vực hoạt động: {request.industry}",
                 "Ưu tiên phiên bản nhỏ có thể chạy và kiểm thử được trước.",
+                *request.constraints,
             ],
             open_questions=[
                 "Ai là người dùng chính?",
