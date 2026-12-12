@@ -36,3 +36,11 @@ Bộ phân tích yêu cầu đã hỗ trợ mô hình AI qua API tương thích 
 
 ## An toàn
 Không tự ý thanh toán, xóa dữ liệu, công khai mã nguồn hoặc triển khai production. Khi bổ sung khả năng chạy mã, phải sử dụng workspace cô lập, giới hạn quyền và kiểm thử trước khi bàn giao.
+
+
+## Phân tích và lập kế hoạch đa ngành
+
+- Để trống lĩnh vực để hệ thống tự nhận diện từ mô tả; không giới hạn ở các ngành có sẵn.
+- Bộ phân tích có cấu trúc cho mục tiêu, người dùng, chức năng/đầu việc, quy trình, dữ liệu, nền tảng, giả định, câu hỏi, rủi ro và tiêu chí nghiệm thu.
+- Bộ lập kế hoạch có thể dùng LLM tương thích OpenAI nếu được cấu hình; khi không có API hoặc nhà cung cấp gặp lỗi, hệ thống dùng phương án dự phòng an toàn.
+- Các hành động có tác động bên ngoài như thanh toán, xóa dữ liệu, gửi nội dung, công khai hoặc triển khai production phải có phê duyệt.
