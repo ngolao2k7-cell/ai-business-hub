@@ -31,6 +31,26 @@ Nếu báo không tìm thấy Python Launcher hoặc thiếu Python 3.11, cài P
 
 Có thể kiểm tra hai tác vụ trong Windows Task Scheduler: **AI Software Factory API** và **AI Software Factory Worker**.
 
+### Điều khiển API và Worker
+
+Từ thư mục gốc dự án, dùng script chỉ tác động tới đúng hai Scheduled Tasks của ứng dụng:
+
+```powershell
+# Xem trạng thái tác vụ và kết quả chạy gần nhất
+powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\control.ps1 -Action Status
+
+# Yêu cầu khởi động cả API và Worker
+powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\control.ps1 -Action Start
+
+# Yêu cầu dừng cả hai
+powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\control.ps1 -Action Stop
+
+# Khởi động lại cả hai
+powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\control.ps1 -Action Restart
+```
+
+Các lệnh Start/Stop/Restart là yêu cầu gửi tới Windows Task Scheduler; chúng không tự chứng minh API hoặc worker đã healthy. Sau khi Start/Restart, kiểm tra lại hai endpoint health và runtime ở trên. Script không nhận tên task tùy ý, không xóa task và không xóa dữ liệu.
+
 ## Giới hạn vận hành
 
 - Hai tác vụ khởi động khi tài khoản Windows cài đặt đăng nhập; máy phải bật và không ở chế độ Sleep.
