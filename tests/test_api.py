@@ -47,3 +47,10 @@ def test_requirements_analysis_endpoint() -> None:
     )
     assert response.status_code == 200
     assert response.json()["acceptance_criteria"]
+
+
+def test_homepage_serves_vietnamese_interface() -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "AI Software Factory" in response.text
+    assert "Mô tả phần mềm bạn muốn tạo" in response.text
