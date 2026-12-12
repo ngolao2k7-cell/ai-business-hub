@@ -58,8 +58,16 @@ class JobStore:
                     worker_id TEXT,
                     lease_expires_at TEXT,
                     result TEXT,
-                    last_error TEXT
+                    last_error TEXT,
+                    idempotency_key TEXT UNIQUE
                 )"""
+            )
+            columns = {row["name"] for row in connection.execute("PRAGMA table_info(jobs)").fetchall()}
+            if "idempotency_key" not in columns:
+                connection.execute("ALTER TABLE jobs ADD COLUMN idempotency_key TEXT")
+            connection.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_jobs_idempotency "
+                "ON jobs(idempotency_key) WHERE idempotency_key IS NOT NULL"
             )
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_jobs_status_created ON jobs(status, created_at)"
@@ -88,7 +96,8 @@ class JobStore:
         )
 
     def enqueue(
-        self, task_type: str, payload: dict[str, Any], max_attempts: int = 3
+        self, task_type: str, payload: dict[str, Any], max_attempts: int = 3,
+        idempotency_key: str | None = None,
     ) -> Job:
         if not task_type.strip():
             raise ValueError("task_type must not be empty")
@@ -99,11 +108,18 @@ class JobStore:
         now = _now()
         job_id = str(uuid.uuid4())
         with self._connect() as connection:
+            if idempotency_key:
+                existing = connection.execute(
+                    "SELECT id FROM jobs WHERE idempotency_key = ?", (idempotency_key,)
+                ).fetchone()
+                if existing is not None:
+                    return self.get(existing["id"])
             connection.execute(
                 """INSERT INTO jobs
-                (id, task_type, payload, status, max_attempts, created_at, updated_at)
-                VALUES (?, ?, ?, 'queued', ?, ?, ?)""",
-                (job_id, task_type, json.dumps(payload), max_attempts, now, now),
+                (id, task_type, payload, status, max_attempts, created_at, updated_at,
+                 idempotency_key)
+                VALUES (?, ?, ?, 'queued', ?, ?, ?, ?)""",
+                (job_id, task_type, json.dumps(payload), max_attempts, now, now, idempotency_key),
             )
         return self.get(job_id)
 
@@ -153,6 +169,38 @@ class JobStore:
             )
             connection.commit()
         return self.get(row["id"])
+
+    def pause(self, job_id: str) -> Job:
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE jobs SET status = 'paused', updated_at = ? WHERE id = ? AND status = 'queued'",
+                (_now(), job_id),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("Only queued jobs can be paused")
+        return self.get(job_id)
+
+    def resume(self, job_id: str) -> Job:
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE jobs SET status = 'queued', updated_at = ? WHERE id = ? AND status = 'paused'",
+                (_now(), job_id),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("Only paused jobs can be resumed")
+        return self.get(job_id)
+
+    def cancel(self, job_id: str) -> Job:
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """UPDATE jobs SET status = 'cancelled', worker_id = NULL,
+                lease_expires_at = NULL, updated_at = ?
+                WHERE id = ? AND status IN ('queued', 'paused', 'running')""",
+                (_now(), job_id),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("Job cannot be cancelled in its current state")
+        return self.get(job_id)
 
     def heartbeat(self, job_id: str, worker_id: str, lease_seconds: int = 60) -> Job:
         with self._connect() as connection:
