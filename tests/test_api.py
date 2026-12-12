@@ -53,4 +53,24 @@ def test_homepage_serves_vietnamese_interface() -> None:
     response = client.get("/")
     assert response.status_code == 200
     assert "AI Software Factory" in response.text
-    assert "Mô tả phần mềm bạn muốn tạo" in response.text
+    assert "Mô tả điều bạn muốn thực hiện" in response.text
+
+def test_factory_blueprint_combines_analysis_and_plan(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.agents.requirements.LLMClient.generate_json",
+        lambda self, system_prompt, user_prompt: None,
+    )
+    monkeypatch.setattr(
+        "app.agents.planner.LLMClient.generate_json",
+        lambda self, system_prompt, user_prompt: None,
+    )
+    response = client.post(
+        "/api/v1/factory/blueprint",
+        json={"goal": "Thiết kế một khóa học trực tuyến"},
+    )
+    assert response.status_code == 200
+    blueprint = response.json()
+    assert blueprint["objective"] == "Thiết kế một khóa học trực tuyến"
+    assert blueprint["steps"]
+    assert blueprint["acceptance_criteria"]
+    assert blueprint["plan_summary"]
