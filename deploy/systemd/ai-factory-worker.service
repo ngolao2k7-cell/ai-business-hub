@@ -1,0 +1,23 @@
+[Unit]
+Description=AI Software Factory Background Worker Supervisor
+After=network.target
+Requires=ai-factory-api.service
+
+[Service]
+Type=simple
+User=ai-factory
+Group=ai-factory
+WorkingDirectory=/opt/ai-business-hub
+EnvironmentFile=/etc/ai-business-hub.env
+ExecStart=/opt/ai-business-hub/.venv/bin/python -m app.supervisor
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/ai-business-hub/data
+
+[Install]
+WantedBy=multi-user.target
