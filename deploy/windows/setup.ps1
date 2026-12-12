@@ -53,28 +53,46 @@ Write-Host "[4/5] Khoi dong API va worker..." -ForegroundColor Yellow
 Start-ScheduledTask -TaskName "AI Software Factory API"
 Start-ScheduledTask -TaskName "AI Software Factory Worker"
 
-Write-Host "[5/5] Cho API san sang (toi da 30 giay)..." -ForegroundColor Yellow
+Write-Host "[5/5] Cho API va worker heartbeat san sang (toi da 30 giay)..." -ForegroundColor Yellow
 $ApiReady = $false
+$WorkerReady = $false
 $HealthWait = [Diagnostics.Stopwatch]::StartNew()
 while ($HealthWait.Elapsed.TotalSeconds -lt 30) {
-    try {
-        Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/health" -TimeoutSec 2 | Out-Null
-        $ApiReady = $true
-        break
-    } catch {
-        if ($HealthWait.Elapsed.TotalSeconds -lt 30) {
-            Start-Sleep -Seconds 1
+    if (-not $ApiReady) {
+        try {
+            Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/health" -TimeoutSec 2 | Out-Null
+            $ApiReady = $true
+            Write-Host "  API: healthy" -ForegroundColor Green
+        } catch {
+            # API may still be starting; continue within the bounded wait below.
         }
     }
+
+    if ($ApiReady -and -not $WorkerReady) {
+        try {
+            $Runtime = Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/runtime/status" -TimeoutSec 2
+            $OnlineWorkers = @($Runtime.workers | Where-Object { $_.online -eq $true })
+            $WorkerReady = $OnlineWorkers.Count -gt 0
+            if ($WorkerReady) {
+                Write-Host "  Worker heartbeat: healthy ($($OnlineWorkers.Count) online)" -ForegroundColor Green
+            }
+        } catch {
+            # Runtime endpoint or worker heartbeat may not be ready yet.
+        }
+    }
+
+    if ($ApiReady -and $WorkerReady) { break }
+    Start-Sleep -Seconds 1
 }
 $HealthWait.Stop()
-if (-not $ApiReady) {
+
+if (-not $ApiReady -or -not $WorkerReady) {
     $ApiTask = Get-ScheduledTask -TaskName "AI Software Factory API" -ErrorAction SilentlyContinue
     $WorkerTask = Get-ScheduledTask -TaskName "AI Software Factory Worker" -ErrorAction SilentlyContinue
-    throw "API khong healthy sau 30 giay. Trang thai task: API=$($ApiTask.State), Worker=$($WorkerTask.State). Mo Task Scheduler de xem Last Run Result; chua the xac nhan cai dat thanh cong."
+    throw "Chua san sang sau 30 giay. API healthy=$ApiReady; Worker heartbeat=$WorkerReady; task API=$($ApiTask.State), Worker=$($WorkerTask.State). Mo Task Scheduler de xem Last Run Result. Khong the xac nhan cai dat thanh cong."
 }
 
-Write-Host "`nCai dat va kiem tra API thanh cong tren tai khoan Windows hien tai." -ForegroundColor Green
+Write-Host "`nCai dat va kiem tra API + worker heartbeat thanh cong tren tai khoan Windows hien tai." -ForegroundColor Green
 Write-Host "API docs: http://127.0.0.1:8000/docs"
 Write-Host "Runtime: http://127.0.0.1:8000/api/v1/runtime/status"
 Write-Host "Mo giao dien: Start-Process 'http://127.0.0.1:8000/'"
