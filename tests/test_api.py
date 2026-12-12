@@ -118,3 +118,12 @@ def test_job_api_supports_idempotency_and_pause_resume_cancel() -> None:
     cancelled = client.post(f"/api/v1/jobs/{job_id}/cancel")
     assert cancelled.status_code == 200
     assert cancelled.json()["status"] == "cancelled"
+
+
+def test_runtime_status_endpoint_returns_queue_and_workers() -> None:
+    response = client.get("/api/v1/runtime/status")
+    assert response.status_code == 200
+    body = response.json()
+    assert "queue" in body
+    assert "workers" in body
+    assert "queued" in body["queue"]
