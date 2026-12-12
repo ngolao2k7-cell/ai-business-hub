@@ -59,6 +59,9 @@ def test_unknown_handler_is_failed_without_executing_arbitrary_code(tmp_path) ->
     job = store.list()[0]
     assert job.status == "failed"
     assert "No handler registered" in (job.last_error or "")
+    runtime = store.runtime_status()
+    assert runtime["workers"][0]["status"] == "idle"
+    assert runtime["workers"][0]["current_job_id"] is None
 
 
 def test_jobs_can_be_paused_resumed_and_cancelled(tmp_path) -> None:
