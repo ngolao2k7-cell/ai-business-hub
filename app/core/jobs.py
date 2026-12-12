@@ -114,22 +114,24 @@ class JobStore:
             raise ValueError("max_attempts must be between 1 and 20")
         import uuid
 
+        idempotency_key = idempotency_key.strip() if idempotency_key else None
+        idempotency_key = idempotency_key or None
         now = _now()
         job_id = str(uuid.uuid4())
         with self._connect() as connection:
-            if idempotency_key:
-                existing = connection.execute(
-                    "SELECT id FROM jobs WHERE idempotency_key = ?", (idempotency_key,)
-                ).fetchone()
-                if existing is not None:
-                    return self.get(existing["id"])
             connection.execute(
-                """INSERT INTO jobs
+                """INSERT OR IGNORE INTO jobs
                 (id, task_type, payload, status, max_attempts, created_at, updated_at,
                  idempotency_key)
                 VALUES (?, ?, ?, 'queued', ?, ?, ?, ?)""",
                 (job_id, task_type, json.dumps(payload), max_attempts, now, now, idempotency_key),
             )
+            if idempotency_key:
+                existing = connection.execute(
+                    "SELECT id FROM jobs WHERE idempotency_key = ?", (idempotency_key,)
+                ).fetchone()
+                if existing is not None:
+                    job_id = existing["id"]
         return self.get(job_id)
 
     def get(self, job_id: str) -> Job:
