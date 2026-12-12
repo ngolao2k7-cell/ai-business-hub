@@ -6,6 +6,7 @@ from app.core.jobs import JobStore
 from app.core.orchestrator import orchestrator
 from app.core.storage import ProjectStore
 from app.models.schemas import (
+    BusinessViabilityRequest,
     FactoryBlueprint,
     JobCreate,
     JobResponse,
@@ -109,3 +110,40 @@ def cancel_job(job_id: str) -> JobResponse:
 def runtime_status() -> dict:
     """Return persisted queue counts and recent worker heartbeat status."""
     return job_store.runtime_status()
+
+
+@router.post("/business/viability", tags=["business"], response_model=dict)
+def estimate_business_viability(payload: BusinessViabilityRequest) -> dict:
+    """Calculate a scenario from user-supplied assumptions; never promises earnings."""
+    from math import ceil
+
+    revenue = payload.unit_price * payload.expected_monthly_sales
+    variable_costs = payload.variable_cost_per_unit * payload.expected_monthly_sales
+    total_cost = payload.monthly_fixed_cost + variable_costs
+    profit = revenue - total_cost
+    contribution = payload.unit_price - payload.variable_cost_per_unit
+    break_even = (
+        ceil(payload.monthly_fixed_cost / contribution)
+        if contribution > 0
+        else None
+    )
+    payback = (
+        payload.setup_cost / profit
+        if profit > 0 and payload.setup_cost > 0
+        else (0.0 if payload.setup_cost == 0 and profit > 0 else None)
+    )
+    return {
+        "business_name": payload.business_name,
+        "currency": "VND",
+        "assumptions_are_user_supplied": True,
+        "monthly_revenue": round(revenue, 2),
+        "monthly_total_cost": round(total_cost, 2),
+        "monthly_profit_before_tax": round(profit, 2),
+        "contribution_per_unit": round(contribution, 2),
+        "break_even_units_per_month": break_even,
+        "estimated_payback_months": round(payback, 2) if payback is not None else None,
+        "warning": (
+            "Đây chỉ là mô phỏng theo giả định do người dùng nhập, chưa gồm thuế, "
+            "chi phí phát sinh, hoàn/huỷ, biến động nhu cầu hoặc rủi ro; không đảm bảo lợi nhuận."
+        ),
+    }
