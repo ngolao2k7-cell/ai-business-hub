@@ -103,3 +103,9 @@ def cancel_job(job_id: str) -> JobResponse:
         raise HTTPException(status_code=404, detail="Không tìm thấy công việc") from exc
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.get("/runtime/status", tags=["system"])
+def runtime_status() -> dict:
+    """Return persisted queue counts and recent worker heartbeat status."""
+    return job_store.runtime_status()
