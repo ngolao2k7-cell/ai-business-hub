@@ -1,0 +1,32 @@
+name: Package Windows source
+
+on:
+  push:
+    branches: ["ai-software-factory-v1"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Create distributable ZIP
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "AI-Software-Factory"
+          New-Item -ItemType Directory -Force -Path $root | Out-Null
+          git archive --format=zip --output="$root\AI-Software-Factory.zip" HEAD
+          if (-not (Test-Path "$root\AI-Software-Factory.zip")) {
+            throw "Could not create source archive"
+          }
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Software-Factory-Windows
+          path: \${{ runner.temp }}\AI-Software-Factory\AI-Software-Factory.zip
+          if-no-files-found: error
+          retention-days: 14
