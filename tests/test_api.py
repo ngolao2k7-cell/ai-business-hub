@@ -74,3 +74,22 @@ def test_factory_blueprint_combines_analysis_and_plan(monkeypatch) -> None:
     assert blueprint["steps"]
     assert blueprint["acceptance_criteria"]
     assert blueprint["plan_summary"]
+
+
+def test_background_jobs_can_be_enqueued_and_read() -> None:
+    created = client.post(
+        "/api/v1/jobs",
+        json={
+            "task_type": "factory.blueprint",
+            "payload": {"goal": "Thiết kế hệ thống quản lý bán hàng"},
+            "max_attempts": 2,
+        },
+    )
+    assert created.status_code == 200
+    job = created.json()
+    assert job["status"] == "queued"
+    assert job["attempts"] == 0
+
+    fetched = client.get(f"/api/v1/jobs/{job['id']}")
+    assert fetched.status_code == 200
+    assert fetched.json()["id"] == job["id"]
