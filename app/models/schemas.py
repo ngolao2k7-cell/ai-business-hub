@@ -84,3 +84,27 @@ class JobResponse(BaseModel):
     lease_expires_at: str | None = None
     result: dict | None = None
     last_error: str | None = None
+
+
+class BusinessViabilityRequest(BaseModel):
+    """User-supplied assumptions for a transparent, non-advisory business estimate."""
+
+    business_name: str = Field(min_length=2, max_length=120)
+    setup_cost: float = Field(default=0, ge=0, le=1_000_000_000)
+    monthly_fixed_cost: float = Field(default=0, ge=0, le=1_000_000_000)
+    unit_price: float = Field(gt=0, le=1_000_000_000)
+    variable_cost_per_unit: float = Field(default=0, ge=0, le=1_000_000_000)
+    expected_monthly_sales: int = Field(ge=0, le=10_000_000)
+
+
+class BusinessViabilityResponse(BaseModel):
+    business_name: str
+    currency: str = "VND"
+    assumptions_are_user_supplied: bool = True
+    monthly_revenue: float
+    monthly_total_cost: float
+    monthly_profit_before_tax: float
+    contribution_per_unit: float
+    break_even_units_per_month: int | None
+    estimated_payback_months: float | None
+    warning: str
