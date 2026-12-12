@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     api_prefix: str = "/api/v1"
     host: str = "127.0.0.1"
     port: int = 8000
+    database_path: str = "data/projects.db"
     llm_provider: str = "none"
     llm_api_key: str = ""
     llm_model: str = ""
