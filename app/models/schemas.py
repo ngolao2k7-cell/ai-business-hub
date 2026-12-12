@@ -43,3 +43,22 @@ class WorkPlan(BaseModel):
     summary: str
     steps: list[PlanStep]
     safety_notes: list[str] = Field(default_factory=list)
+
+
+class FactoryBlueprint(BaseModel):
+    """Unified output from requirement analysis and planning."""
+
+    objective: str
+    detected_domain: str
+    target_users: list[str] = Field(default_factory=list)
+    core_features: list[str] = Field(default_factory=list)
+    workflows: list[str] = Field(default_factory=list)
+    data_entities: list[str] = Field(default_factory=list)
+    recommended_platforms: list[str] = Field(default_factory=list)
+    assumptions: list[str] = Field(default_factory=list)
+    open_questions: list[str] = Field(default_factory=list)
+    risks: list[str] = Field(default_factory=list)
+    acceptance_criteria: list[str] = Field(default_factory=list)
+    plan_summary: str
+    steps: list[PlanStep]
+    safety_notes: list[str] = Field(default_factory=list)
