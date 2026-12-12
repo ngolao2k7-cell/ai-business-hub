@@ -15,10 +15,24 @@ class PlanningAgent:
         risky = ("thanh toán", "payment", "xóa dữ liệu", "delete", "deploy", "đăng công khai", "production")
         if any(term in request.goal.lower() for term in risky):
             steps.append(PlanStep(order=6, title="Chờ phê duyệt", description="Xác nhận phạm vi trước hành động bên ngoài.", requires_approval=True))
-        return WorkPlan(goal=request.goal, industry=request.industry,
+        if request.constraints:
+            steps.insert(
+                1,
+                PlanStep(
+                    order=2,
+                    title="Kiểm tra ràng buộc",
+                    description="Đưa các ràng buộc sau vào thiết kế: " + "; ".join(request.constraints),
+                ),
+            )
+            steps = [step.model_copy(update={"order": index}) for index, step in enumerate(steps, start=1)]
+        return WorkPlan(
+            goal=request.goal,
+            industry=request.industry,
             summary="Kế hoạch nền được tạo an toàn; chưa tự chạy lệnh hay thay đổi hệ thống.",
-            steps=steps, safety_notes=[
+            steps=steps,
+            safety_notes=[
                 "Không đưa mật khẩu, token hoặc API key vào yêu cầu hay mã nguồn.",
                 "Không tự ý thanh toán, xóa dữ liệu, công khai hoặc triển khai production.",
                 "Mã tạo ra sau này phải chạy trong workspace cô lập và qua kiểm thử.",
-            ])
+            ],
+        )
