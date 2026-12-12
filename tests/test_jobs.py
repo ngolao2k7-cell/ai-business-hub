@@ -109,3 +109,14 @@ def test_long_running_handler_keeps_its_lease_alive(tmp_path) -> None:
     job = store.list()[0]
     assert job.status == "completed"
     assert job.result == {"ok": True}
+
+
+def test_worker_registry_reports_online_and_job_queue_counts(tmp_path) -> None:
+    store = JobStore(str(tmp_path / "jobs.db"))
+    store.enqueue("demo.echo", {})
+    store.heartbeat_worker("worker-online", status="idle")
+    status = store.runtime_status()
+    assert status["queue"]["queued"] == 1
+    assert status["queue"]["running"] == 0
+    assert status["workers"][0]["worker_id"] == "worker-online"
+    assert status["workers"][0]["status"] == "idle"
