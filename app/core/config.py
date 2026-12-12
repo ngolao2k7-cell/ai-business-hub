@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     port: int = 8000
     database_path: str = "data/projects.db"
     llm_provider: str = "none"
+    llm_base_url: str = "https://api.openai.com/v1"
     llm_api_key: str = ""
     llm_model: str = ""
 
