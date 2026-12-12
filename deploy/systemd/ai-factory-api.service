@@ -1,0 +1,20 @@
+[Unit]
+Description=AI Software Factory API
+After=network.target
+
+[Service]
+Type=simple
+User=ai-factory
+Group=ai-factory
+WorkingDirectory=/opt/ai-business-hub
+EnvironmentFile=/etc/ai-business-hub.env
+ExecStart=/opt/ai-business-hub/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/ai-business-hub/data
+
+[Install]
+WantedBy=multi-user.target
