@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -251,12 +252,15 @@ Handler = Callable[[dict[str, Any]], dict[str, Any]]
 class Worker:
     """Executes only application-registered handlers, one bounded job per call."""
 
-    def __init__(self, store: JobStore, handlers: dict[str, Handler]) -> None:
+    def __init__(
+        self, store: JobStore, handlers: dict[str, Handler], lease_seconds: int = 60
+    ) -> None:
         self.store = store
         self.handlers = dict(handlers)
+        self.lease_seconds = max(5, lease_seconds)
 
     def run_once(self, worker_id: str) -> bool:
-        job = self.store.claim(worker_id)
+        job = self.store.claim(worker_id, lease_seconds=self.lease_seconds)
         if job is None:
             return False
         handler = self.handlers.get(job.task_type)
@@ -266,11 +270,34 @@ class Worker:
                 worker_id, retry=False,
             )
             return True
+
+        heartbeat_stop = threading.Event()
+
+        def keep_lease_alive() -> None:
+            interval = max(1.0, self.lease_seconds / 3)
+            while not heartbeat_stop.wait(interval):
+                try:
+                    self.store.heartbeat(job.id, worker_id, self.lease_seconds)
+                except ValueError:
+                    return
+
+        heartbeat_thread = threading.Thread(
+            target=keep_lease_alive, name=f"job-heartbeat-{job.id[:8]}", daemon=True
+        )
+        heartbeat_thread.start()
         try:
             result = handler(job.payload)
             if not isinstance(result, dict):
                 raise TypeError("Job handlers must return a dictionary result")
+            heartbeat_stop.set()
+            heartbeat_thread.join(timeout=2)
             self.store.complete(job.id, result, worker_id)
         except Exception as exc:  # noqa: BLE001 - isolate handler failures from the worker loop
-            self.store.fail(job.id, f"{type(exc).__name__}: {exc}", worker_id)
+            heartbeat_stop.set()
+            heartbeat_thread.join(timeout=2)
+            try:
+                self.store.fail(job.id, f"{type(exc).__name__}: {exc}", worker_id)
+            except ValueError:
+                # Lease was cancelled or reclaimed; never overwrite the new owner/state.
+                pass
         return True
