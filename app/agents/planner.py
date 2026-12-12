@@ -53,7 +53,7 @@ class PlanningAgent:
                 ),
             )
             steps = [step.model_copy(update={"order": index}) for index, step in enumerate(steps, start=1)]
-        risky = ("thanh toán", "payment", "xóa dữ liệu", "delete", "deploy", "đăng công khai", "production", "gửi email", "đăng bài")
+        risky = ("thanh toán", "payment", "xóa dữ liệu", "delete", "deploy", "đăng công khai", "công khai", "production", "gửi email", "đăng bài")
         safety_notes = [
             "Không đưa mật khẩu, token hoặc API key vào yêu cầu hay mã nguồn.",
             "Không tự ý thanh toán, xóa dữ liệu, gửi nội dung ra ngoài, công khai hoặc triển khai production.",
