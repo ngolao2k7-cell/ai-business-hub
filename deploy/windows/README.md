@@ -18,7 +18,7 @@ Tài liệu này dành cho Windows 10/11. Bộ cài chạy bằng tài khoản W
    powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\setup.ps1
    ```
 
-4. Chờ đến khi script báo cài đặt và kiểm tra API thành công.
+4. Chỉ coi là cài đặt thành công khi script xác nhận **cả API healthy và worker heartbeat healthy**.
 
 Nếu báo không tìm thấy Python Launcher hoặc thiếu Python 3.11, cài Python 3.11+ từ https://www.python.org/downloads/windows/ rồi chạy lại. Khi cài Python, bật tùy chọn cài Python Launcher và Add Python to PATH.
 
@@ -35,9 +35,9 @@ Có thể kiểm tra hai tác vụ trong Windows Task Scheduler: **AI Software F
 
 - Hai tác vụ khởi động khi tài khoản Windows cài đặt đăng nhập; máy phải bật và không ở chế độ Sleep.
 - API chỉ bind vào `127.0.0.1`, không mở trực tiếp ra Internet.
+- Bộ cài chờ tối đa 30 giây để xác nhận API health và ít nhất một worker có `online=true` trong runtime status. Nếu một trong hai không sẵn sàng, script dừng với thông báo trạng thái Scheduled Task; không báo cài đặt thành công.
 - Mặc định không cấu hình API AI trả phí. Phân tích sẽ dùng logic dự phòng nếu chưa cấu hình nhà cung cấp.
-- Thông báo API healthy chỉ xác nhận endpoint API phản hồi; hãy xem runtime status để kiểm tra worker heartbeat.
-- Đây là bộ cài PowerShell, chưa phải ứng dụng EXE. Chưa có xác nhận runtime trên máy của người dùng cho đến khi cài thành công và heartbeat worker xuất hiện.
+- Đây là bộ cài PowerShell, chưa phải ứng dụng EXE. Việc script kiểm tra thành công trên một máy không thay thế heartbeat thực tế trên máy khác.
 
 ## Gỡ cài đặt
 
