@@ -84,3 +84,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\setup.ps1
 Script tạo môi trường Python, cài ứng dụng, tạo `.env` mặc định không dùng API trả phí và đăng ký API/worker chạy khi tài khoản Windows hiện tại đăng nhập. Mở giao diện tại http://127.0.0.1:8000/ .
 
 Đây là cài đặt tự động bằng PowerShell, chưa phải file EXE một lần nhấn. Máy phải bật, không Sleep và tài khoản Windows cần đăng nhập để các tác vụ khởi động. Không dùng chế độ này để mở API ra Internet.
+
+
+## Mở ứng dụng bằng một lần nhấp
+
+Sau khi giải nén mã nguồn, nhấp đúp vào `OPEN_AI_FACTORY.bat`. Nếu chưa cài đặt, tệp sẽ gọi trình cài đặt Windows; nếu đã cài, nó sẽ khởi động các tác vụ API/worker và mở giao diện trong trình duyệt. Lần cài đầu vẫn cần Python 3.11+ và Internet để tải thư viện.
+
+GitHub Actions tạo gói ZIP Windows cho mỗi lần cập nhật nhánh `ai-software-factory-v1`. Tải gói trong mục Actions → workflow “Package Windows source” → Artifacts. Gói ZIP chứa mã nguồn và trình cài đặt; đây chưa phải EXE độc lập.
