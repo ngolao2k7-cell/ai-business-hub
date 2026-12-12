@@ -3,7 +3,13 @@ from fastapi import APIRouter
 from app.agents.requirements import RequirementAnalysis
 from app.core.orchestrator import orchestrator
 from app.core.storage import ProjectStore
-from app.models.schemas import PlanRequest, Project, ProjectCreate, WorkPlan
+from app.models.schemas import (
+    FactoryBlueprint,
+    PlanRequest,
+    Project,
+    ProjectCreate,
+    WorkPlan,
+)
 
 router = APIRouter()
 project_store = ProjectStore()
@@ -33,3 +39,9 @@ def create_plan(payload: PlanRequest) -> WorkPlan:
 @router.post("/requirements/analyze", response_model=RequirementAnalysis, tags=["planning"])
 def analyze_requirements(payload: PlanRequest) -> RequirementAnalysis:
     return orchestrator.analyze_requirements(payload)
+
+
+@router.post("/factory/blueprint", response_model=FactoryBlueprint, tags=["factory"])
+def create_blueprint(payload: PlanRequest) -> FactoryBlueprint:
+    """Run the complete first-stage factory pipeline in one request."""
+    return orchestrator.build_blueprint(payload)
