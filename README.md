@@ -20,6 +20,10 @@ Mở http://127.0.0.1:8000/docs. Chạy kiểm thử bằng `pytest -q`.
 
 ## API chính
 - `GET /api/v1/health` — kiểm tra dịch vụ.
+- `GET /api/v1/runtime/status` — trạng thái hàng đợi và heartbeat của worker.
+- `POST /api/v1/jobs` — xếp một tác vụ vào hàng đợi; hỗ trợ `idempotency_key`.
+- `GET /api/v1/jobs` và `GET /api/v1/jobs/{id}` — theo dõi tác vụ.
+- `POST /api/v1/jobs/{id}/pause`, `/resume`, `/cancel` — điều khiển vòng đời tác vụ.
 - `POST /api/v1/projects` — tạo dự án.
 - `GET /api/v1/projects` — liệt kê dự án.
 - `POST /api/v1/requirements/analyze` — phân tích yêu cầu.
@@ -44,3 +48,22 @@ Không tự ý thanh toán, xóa dữ liệu, công khai mã nguồn hoặc tri�
 - Bộ phân tích có cấu trúc cho mục tiêu, người dùng, chức năng/đầu việc, quy trình, dữ liệu, nền tảng, giả định, câu hỏi, rủi ro và tiêu chí nghiệm thu.
 - Bộ lập kế hoạch có thể dùng LLM tương thích OpenAI nếu được cấu hình; khi không có API hoặc nhà cung cấp gặp lỗi, hệ thống dùng phương án dự phòng an toàn.
 - Các hành động có tác động bên ngoài như thanh toán, xóa dữ liệu, gửi nội dung, công khai hoặc triển khai production phải có phê duyệt.
+
+
+## Chạy bộ máy nền liên tục
+
+API và worker là hai tiến trình riêng. Trong cửa sổ PowerShell thứ nhất, chạy API:
+
+```powershell
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Trong cửa sổ PowerShell thứ hai, chạy supervisor để worker tự khởi động lại khi gặp lỗi:
+
+```powershell
+python -m app.supervisor
+```
+
+Để triển khai lâu dài, cấu hình hai tiến trình này thành Windows Services hoặc Scheduled Tasks với quyền khởi động cùng hệ thống và restart on failure. Hướng dẫn Linux systemd nằm tại `docs/OPERATIONS.md`.
+
+Worker hiện chỉ thực thi các handler đã đăng ký, chưa phải AI tự viết và chạy mã tùy ý. Chưa có máy chủ production được triển khai tự động; muốn hoạt động 24/7 cần cài dịch vụ trên máy chủ luôn bật, cấu hình HTTPS, xác thực, secrets, ổ đĩa bền vững, backup và giám sát.
