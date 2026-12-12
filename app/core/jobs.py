@@ -73,6 +73,14 @@ class JobStore:
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_jobs_status_created ON jobs(status, created_at)"
             )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS workers (
+                    worker_id TEXT PRIMARY KEY,
+                    last_seen_at TEXT NOT NULL,
+                    current_job_id TEXT,
+                    status TEXT NOT NULL
+                )"""
+            )
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path, timeout=10)
@@ -137,6 +145,54 @@ class JobStore:
                 "SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?", (max(1, min(limit, 500)),)
             ).fetchall()
         return [self._to_job(row) for row in rows]
+
+    def heartbeat_worker(
+        self, worker_id: str, current_job_id: str | None = None, status: str = "idle"
+    ) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                """INSERT INTO workers (worker_id, last_seen_at, current_job_id, status)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(worker_id) DO UPDATE SET
+                last_seen_at = excluded.last_seen_at,
+                current_job_id = excluded.current_job_id,
+                status = excluded.status""",
+                (worker_id, _now(), current_job_id, status),
+            )
+
+    def runtime_status(self) -> dict[str, Any]:
+        now = datetime.now(UTC)
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT status, COUNT(*) AS total FROM jobs GROUP BY status"
+            ).fetchall()
+            workers = connection.execute(
+                "SELECT worker_id, last_seen_at, current_job_id, status FROM workers "
+                "ORDER BY last_seen_at DESC"
+            ).fetchall()
+        counts = {row["status"]: row["total"] for row in rows}
+        worker_data = []
+        for row in workers:
+            last_seen = datetime.fromisoformat(row["last_seen_at"])
+            online = (now - last_seen).total_seconds() <= 30
+            worker_data.append({
+                "worker_id": row["worker_id"],
+                "status": row["status"] if online else "offline",
+                "online": online,
+                "last_seen_at": row["last_seen_at"],
+                "current_job_id": row["current_job_id"],
+            })
+        return {
+            "queue": {
+                "queued": counts.get("queued", 0),
+                "running": counts.get("running", 0),
+                "paused": counts.get("paused", 0),
+                "completed": counts.get("completed", 0),
+                "failed": counts.get("failed", 0),
+                "cancelled": counts.get("cancelled", 0),
+            },
+            "workers": worker_data,
+        }
 
     def claim(self, worker_id: str, lease_seconds: int = 60) -> Job | None:
         if not worker_id.strip():
@@ -262,7 +318,9 @@ class Worker:
     def run_once(self, worker_id: str) -> bool:
         job = self.store.claim(worker_id, lease_seconds=self.lease_seconds)
         if job is None:
+            self.store.heartbeat_worker(worker_id, status="idle")
             return False
+        self.store.heartbeat_worker(worker_id, current_job_id=job.id, status="busy")
         handler = self.handlers.get(job.task_type)
         if handler is None:
             self.store.fail(
@@ -278,6 +336,7 @@ class Worker:
             while not heartbeat_stop.wait(interval):
                 try:
                     self.store.heartbeat(job.id, worker_id, self.lease_seconds)
+                    self.store.heartbeat_worker(worker_id, current_job_id=job.id, status="busy")
                 except ValueError:
                     return
 
@@ -292,11 +351,13 @@ class Worker:
             heartbeat_stop.set()
             heartbeat_thread.join(timeout=2)
             self.store.complete(job.id, result, worker_id)
+            self.store.heartbeat_worker(worker_id, status="idle")
         except Exception as exc:  # noqa: BLE001 - isolate handler failures from the worker loop
             heartbeat_stop.set()
             heartbeat_thread.join(timeout=2)
             try:
                 self.store.fail(job.id, f"{type(exc).__name__}: {exc}", worker_id)
+                self.store.heartbeat_worker(worker_id, status="idle")
             except ValueError:
                 # Lease was cancelled or reclaimed; never overwrite the new owner/state.
                 pass
