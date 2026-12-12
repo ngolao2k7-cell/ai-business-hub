@@ -93,3 +93,28 @@ def test_background_jobs_can_be_enqueued_and_read() -> None:
     fetched = client.get(f"/api/v1/jobs/{job['id']}")
     assert fetched.status_code == 200
     assert fetched.json()["id"] == job["id"]
+
+
+def test_job_api_supports_idempotency_and_pause_resume_cancel() -> None:
+    payload = {
+        "task_type": "factory.blueprint",
+        "payload": {"goal": "Tạo phần mềm quản lý kho hàng"},
+        "idempotency_key": "api-test-job-unique",
+    }
+    first = client.post("/api/v1/jobs", json=payload)
+    second = client.post("/api/v1/jobs", json=payload)
+    assert first.status_code == second.status_code == 200
+    job_id = first.json()["id"]
+    assert second.json()["id"] == job_id
+
+    paused = client.post(f"/api/v1/jobs/{job_id}/pause")
+    assert paused.status_code == 200
+    assert paused.json()["status"] == "paused"
+
+    resumed = client.post(f"/api/v1/jobs/{job_id}/resume")
+    assert resumed.status_code == 200
+    assert resumed.json()["status"] == "queued"
+
+    cancelled = client.post(f"/api/v1/jobs/{job_id}/cancel")
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
