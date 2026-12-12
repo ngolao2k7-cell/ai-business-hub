@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException
 
 from app.agents.requirements import RequirementAnalysis
-from app.core.config import settings
 from app.core.business import calculate_viability
+from app.core.config import settings
 from app.core.jobs import JobStore
 from app.core.orchestrator import orchestrator
 from app.core.storage import ProjectStore
