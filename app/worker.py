@@ -10,12 +10,11 @@ import logging
 import signal
 import socket
 import threading
-import time
 from typing import Any
 
+from app.core.config import settings
 from app.core.jobs import JobStore, Worker
 from app.core.orchestrator import orchestrator
-from app.core.config import settings
 from app.models.schemas import PlanRequest
 
 logging.basicConfig(
