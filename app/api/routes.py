@@ -55,7 +55,8 @@ def create_blueprint(payload: PlanRequest) -> FactoryBlueprint:
 @router.post("/jobs", response_model=JobResponse, tags=["jobs"])
 def enqueue_job(payload: JobCreate) -> JobResponse:
     job = job_store.enqueue(
-        payload.task_type, payload.payload, max_attempts=payload.max_attempts
+        payload.task_type, payload.payload, max_attempts=payload.max_attempts,
+        idempotency_key=payload.idempotency_key,
     )
     return JobResponse(**job.__dict__)
 
@@ -72,3 +73,33 @@ def get_job(job_id: str) -> JobResponse:
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="Không tìm thấy công việc") from exc
     return JobResponse(**job.__dict__)
+
+
+@router.post("/jobs/{job_id}/pause", response_model=JobResponse, tags=["jobs"])
+def pause_job(job_id: str) -> JobResponse:
+    try:
+        return JobResponse(**job_store.pause(job_id).__dict__)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Không tìm thấy công việc") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/jobs/{job_id}/resume", response_model=JobResponse, tags=["jobs"])
+def resume_job(job_id: str) -> JobResponse:
+    try:
+        return JobResponse(**job_store.resume(job_id).__dict__)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Không tìm thấy công việc") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/jobs/{job_id}/cancel", response_model=JobResponse, tags=["jobs"])
+def cancel_job(job_id: str) -> JobResponse:
+    try:
+        return JobResponse(**job_store.cancel(job_id).__dict__)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Không tìm thấy công việc") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
