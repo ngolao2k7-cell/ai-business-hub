@@ -329,6 +329,7 @@ class Worker:
                 job.id, f"No handler registered for task type: {job.task_type}",
                 worker_id, retry=False,
             )
+            self.store.heartbeat_worker(worker_id, status="idle")
             return True
 
         heartbeat_stop = threading.Event()
