@@ -94,3 +94,18 @@ def test_idempotency_key_prevents_duplicate_jobs(tmp_path) -> None:
     second = store.enqueue("demo.echo", {"v": 1}, idempotency_key="order-123")
     assert first.id == second.id
     assert len(store.list()) == 1
+
+
+def test_long_running_handler_keeps_its_lease_alive(tmp_path) -> None:
+    import time
+
+    from app.core.jobs import Worker
+
+    store = JobStore(str(tmp_path / "jobs.db"))
+    store.enqueue("demo.slow", {})
+    worker = Worker(store, {"demo.slow": lambda payload: (time.sleep(6), {"ok": True})[1]}, lease_seconds=5)
+
+    assert worker.run_once("worker-heartbeat") is True
+    job = store.list()[0]
+    assert job.status == "completed"
+    assert job.result == {"ok": True}
