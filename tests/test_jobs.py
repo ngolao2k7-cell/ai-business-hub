@@ -19,7 +19,7 @@ def test_job_queue_persists_and_claims_once(tmp_path) -> None:
 
 def test_failed_job_retries_then_becomes_failed(tmp_path) -> None:
     store = JobStore(str(tmp_path / "jobs.db"))
-    job = store.enqueue("demo.echo", {}, max_attempts=2)
+    store.enqueue("demo.echo", {}, max_attempts=2)
 
     first = store.claim("worker-a")
     assert first is not None
