@@ -59,3 +59,38 @@ def test_unknown_handler_is_failed_without_executing_arbitrary_code(tmp_path) ->
     job = store.list()[0]
     assert job.status == "failed"
     assert "No handler registered" in (job.last_error or "")
+
+
+def test_jobs_can_be_paused_resumed_and_cancelled(tmp_path) -> None:
+    store = JobStore(str(tmp_path / "jobs.db"))
+    paused = store.enqueue("demo.echo", {"v": 1})
+    paused = store.pause(paused.id)
+    assert paused.status == "paused"
+    assert store.claim("worker-a") is None
+
+    resumed = store.resume(paused.id)
+    assert resumed.status == "queued"
+    claimed = store.claim("worker-a")
+    assert claimed is not None
+
+    cancelled = store.cancel(claimed.id)
+    assert cancelled.status == "cancelled"
+    assert store.get(claimed.id).worker_id is None
+
+
+def test_running_job_can_refresh_lease(tmp_path) -> None:
+    store = JobStore(str(tmp_path / "jobs.db"))
+    store.enqueue("demo.echo", {})
+    claimed = store.claim("worker-a", lease_seconds=5)
+    assert claimed is not None
+    refreshed = store.heartbeat(claimed.id, "worker-a", lease_seconds=30)
+    assert refreshed.lease_expires_at is not None
+    assert refreshed.status == "running"
+
+
+def test_idempotency_key_prevents_duplicate_jobs(tmp_path) -> None:
+    store = JobStore(str(tmp_path / "jobs.db"))
+    first = store.enqueue("demo.echo", {"v": 1}, idempotency_key="order-123")
+    second = store.enqueue("demo.echo", {"v": 1}, idempotency_key="order-123")
+    assert first.id == second.id
+    assert len(store.list()) == 1
