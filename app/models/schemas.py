@@ -62,3 +62,24 @@ class FactoryBlueprint(BaseModel):
     plan_summary: str
     steps: list[PlanStep]
     safety_notes: list[str] = Field(default_factory=list)
+
+
+class JobCreate(BaseModel):
+    task_type: str = Field(min_length=1, max_length=120)
+    payload: dict = Field(default_factory=dict)
+    max_attempts: int = Field(default=3, ge=1, le=20)
+
+
+class JobResponse(BaseModel):
+    id: str
+    task_type: str
+    payload: dict
+    status: str
+    attempts: int
+    max_attempts: int
+    created_at: str
+    updated_at: str
+    worker_id: str | None = None
+    lease_expires_at: str | None = None
+    result: dict | None = None
+    last_error: str | None = None
